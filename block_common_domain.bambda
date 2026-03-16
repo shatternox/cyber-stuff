@@ -21,6 +21,7 @@ String[] excludeDomain = {
   ".*bytedapm\\.com.*",
   ".*datadoghq\\.com.*",
   ".*roadie\\.so.*",
+  ".*roadie\\.io.*",
   ".*launchdarkly\\.com.*",
   ".*larksuitecdn\\.com.*",
   ".*tiktok\\.com.*",
