@@ -18,7 +18,13 @@ String[] excludeDomain = {
 
   // Myaddon
   ".*media\\.net.*",
+  ".*bytedapm\\.com.*",
+  ".*fastly-edge\\.com.*",
   ".*datadoghq\\.com.*",
+  ".*roadie\\.so.*",
+  ".*roadie\\.io.*",
+  ".*launchdarkly\\.com.*",
+  ".*larksuitecdn\\.com.*",
   ".*tiktok\\.com.*",
   ".*smartadserver\\.com.*",
   ".*socdm\\.com.*",
@@ -32,18 +38,25 @@ String[] excludeDomain = {
   ".*amplitude\\.com.*",
   ".*imagekit\\.io.*",
   ".*browser-intake-datadoghq\\.com.*",
-
-
+  ".*segment\\.io.*",
+  ".*anthropic\\.com.*",
+  ".*webhook\\.site.*",
+  ".*adblockplus\\.org.*",
+  ".*stripe\\.com.*",
+  ".*hcaptcha\\.com.*",
+  ".*reddit\\.com.*", 
+  ".*lastpass\\.com.*",
+    
   // Datadog
   ".*datadog.*",
   ".*datadoghq\\.com.*",
   ".*browser-intake-datadoghq\\.com.*",
 
   // AWS noise (optional)
-  ".*amazonaws\\.com.*",
-  ".*connect\\.aws.*",
+  // ".*amazonaws\\.com.*",
+  // ".*connect\\.aws.*",
   ".*awswaf\\.com.*",
-  ".*token\\.aws.*",
+  // ".*token\\.aws.*",
 
   // Common noise
   ".*google.*",
@@ -53,6 +66,7 @@ String[] excludeDomain = {
   ".*doubleclick\\.net.*",
   ".*youtube\\.com.*",
   ".*bing\\.com.*",
+  ".*larksuite\\.com.*",
 
   ".*freebuf\\.com.*",
   ".*firefox\\.com.*",
