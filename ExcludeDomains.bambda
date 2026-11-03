@@ -18,6 +18,7 @@ String[] excludeDomain = {
 
   // Myaddon
   ".*media\\.net.*",
+    ".*firefox-portal-detection\\.com.*",
   ".*bytedapm\\.com.*",
   ".*fastly-edge\\.com.*",
   ".*datadoghq\\.com.*",
