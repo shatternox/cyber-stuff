@@ -1,0 +1,481 @@
+<title>AD Kill Chain Map</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  /* Layout: dark terminal/attack-map — 3D chain + detail drawer, dark-committed. */
+  :root{
+    --bg:#07090e; --bg2:#0b0f16; --panel:#0e131c; --panel2:#111826;
+    --line:#1c2535; --fg:#cbd6e6; --muted:#72829a; --dim:#4a576b;
+    --accent:#36e0c2; --accent-dim:#1a6b60;
+    --user:#5cc8ff; --machine:#f5b74e; --cred:#c08cff; --tech:#36e0c2; --da:#ff4d64;
+    --warn:#f5b74e; --ok:#55d884; --danger:#ff4d64;
+    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --disp:"Space Grotesk",system-ui,sans-serif;
+    --body:"Inter",system-ui,-apple-system,sans-serif;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(54,224,194,.07), transparent 60%),
+      radial-gradient(900px 500px at 0% 110%, rgba(192,140,255,.06), transparent 60%),
+      var(--bg);
+    color:var(--fg); font-family:var(--body); margin:0; line-height:1.55;
+    padding-left:max(16px,env(safe-area-inset-left,0px));
+    padding-right:max(16px,env(safe-area-inset-right,0px));
+    overflow-x:hidden;
+  }
+  .wrap{max-width:1180px; margin:0 auto; padding-block:clamp(20px,5vw,40px) 48px}
+  a{color:var(--accent)}
+  h1,h2,h3{font-family:var(--disp); text-wrap:balance; margin:0}
+  .eyebrow{font-family:var(--mono); font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:var(--accent); margin:0 0 10px}
+  header .title{font-size:clamp(28px,6vw,46px); font-weight:700; letter-spacing:-.02em; line-height:1.02}
+  header .title .dim{color:var(--dim)}
+  header p.sub{color:var(--muted); max-width:62ch; margin:14px 0 0; font-size:clamp(14px,2.4vw,16px)}
+  .meta-row{display:flex; flex-wrap:wrap; gap:8px; margin-top:18px}
+  .chip{font-family:var(--mono); font-size:11.5px; letter-spacing:.04em; color:var(--muted);
+    border:1px solid var(--line); background:var(--panel); border-radius:999px; padding:6px 11px; display:inline-flex; gap:7px; align-items:center}
+  .chip b{color:var(--fg); font-weight:500}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+  .disclaimer{margin-top:22px; border:1px solid var(--line); border-left:3px solid var(--warn);
+    background:linear-gradient(90deg,rgba(245,183,78,.07),transparent); border-radius:10px; padding:13px 16px; font-size:13px; color:#d9c7a0}
+  .disclaimer b{color:#f5d79a}
+  .scene-head{display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap; margin:40px 0 14px}
+  .scene-head h2{font-size:clamp(18px,3.6vw,24px); font-weight:600}
+  .scene-wrap{position:relative; border:1px solid var(--line); border-radius:16px; overflow:hidden;
+    background:linear-gradient(180deg,var(--bg2),#06080c); min-width:0}
+  #scene{display:block; width:100%; height:clamp(340px,56vh,560px); touch-action:none; cursor:grab}
+  #scene.drag{cursor:grabbing}
+  .labels{position:absolute; inset:0; pointer-events:none; overflow:hidden}
+  .nlabel{position:absolute; transform:translate(-50%,-150%); font-family:var(--mono); font-size:11px; white-space:nowrap;
+    color:var(--fg); background:rgba(8,11,17,.74); border:1px solid var(--line); border-radius:7px; padding:3px 8px;
+    letter-spacing:.02em; transition:opacity .2s, border-color .2s; will-change:transform; cursor:pointer; pointer-events:auto}
+  .nlabel .k{color:var(--muted); margin-right:6px}
+  .nlabel.sel{border-color:var(--accent); color:#fff; box-shadow:0 0 0 1px var(--accent-dim), 0 6px 20px rgba(0,0,0,.5)}
+  .scene-ui{position:absolute; left:14px; bottom:12px; display:flex; gap:8px; flex-wrap:wrap}
+  .btn{font-family:var(--mono); font-size:12px; color:var(--fg); background:rgba(13,19,28,.85); border:1px solid var(--line);
+    border-radius:8px; padding:8px 12px; cursor:pointer; display:inline-flex; gap:7px; align-items:center; transition:border-color .15s,color .15s}
+  .btn:hover{border-color:var(--accent); color:#fff}
+  .btn[aria-pressed="true"]{border-color:var(--accent); color:var(--accent)}
+  .hint{position:absolute; right:14px; top:12px; font-family:var(--mono); font-size:10.5px; color:var(--dim); text-align:right; pointer-events:none; line-height:1.6}
+  .rail{display:flex; gap:8px; overflow-x:auto; padding:16px 2px 6px; scrollbar-width:thin}
+  .rail::-webkit-scrollbar{height:6px}
+  .rail::-webkit-scrollbar-thumb{background:var(--line); border-radius:3px}
+  .srow{flex:0 0 auto; display:flex; gap:9px; align-items:center; border:1px solid var(--line); background:var(--panel);
+    border-radius:10px; padding:9px 13px 9px 10px; cursor:pointer; transition:border-color .15s, background .15s; color:inherit}
+  .srow:hover{border-color:var(--dim)}
+  .srow.active{background:var(--panel2); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sc,var(--accent)) 34%, transparent); border-color:var(--sc,var(--accent))}
+  .srow .num{font-family:var(--mono); font-size:12px; color:#05070b; background:var(--sc,var(--accent)); width:22px; height:22px; border-radius:6px; display:grid; place-items:center; font-weight:600; flex:0 0 auto}
+  .srow .nm{font-family:var(--disp); font-size:13px; font-weight:600; white-space:nowrap}
+  .detail{margin-top:18px; border:1px solid var(--line); border-radius:16px; background:var(--panel); overflow:hidden; min-width:0}
+  .dhead{display:flex; gap:14px; align-items:flex-start; padding:20px 22px; border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg, color-mix(in srgb,var(--sc,var(--accent)) 9%, transparent), transparent)}
+  .dnum{font-family:var(--mono); font-weight:600; color:#05070b; background:var(--sc,var(--accent)); min-width:34px; height:34px; padding:0 9px; border-radius:9px; display:grid; place-items:center; font-size:15px; flex:0 0 auto}
+  .dhead .t{min-width:0}
+  .dhead h3{font-size:clamp(17px,3.4vw,22px); font-weight:700; letter-spacing:-.01em}
+  .dhead .obj{color:var(--muted); font-size:14px; margin-top:5px}
+  .badges{display:flex; flex-wrap:wrap; gap:7px; margin-top:11px}
+  .badge{font-family:var(--mono); font-size:10.5px; letter-spacing:.05em; text-transform:uppercase; padding:4px 9px; border-radius:999px; border:1px solid var(--line); color:var(--muted)}
+  .badge.type{color:var(--sc,var(--accent)); border-color:color-mix(in srgb,var(--sc,var(--accent)) 40%, var(--line))}
+  .dbody{padding:16px 22px 22px; display:grid; gap:18px}
+  @media(min-width:800px){ .dbody{grid-template-columns:1.1fr .9fr} .dbody .full{grid-column:1/-1} }
+  .block h4{font-family:var(--mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin:0 0 8px}
+  .block.tech h4{color:var(--tech)} .block.gotcha h4{color:var(--warn)} .block.defense h4{color:var(--ok)}
+  .block p{margin:0; font-size:14px; color:var(--fg)}
+  .block.gotcha p{color:#e7d4ac} .block.defense p{color:#bfe6cc}
+  .code{border:1px solid var(--line); border-radius:11px; background:#05070b; overflow:hidden}
+  .code .cbar{display:flex; align-items:center; justify-content:space-between; padding:8px 10px 8px 13px; border-bottom:1px solid var(--line); background:#070a0f}
+  .code .cbar span{font-family:var(--mono); font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--dim)}
+  .copy{font-family:var(--mono); font-size:11px; color:var(--muted); background:transparent; border:1px solid var(--line); border-radius:6px; padding:4px 9px; cursor:pointer; transition:.15s}
+  .copy:hover{color:var(--accent); border-color:var(--accent-dim)}
+  .copy.ok{color:var(--ok); border-color:var(--ok)}
+  pre{margin:0; padding:13px 15px; overflow-x:auto; font-family:var(--mono); font-size:12.5px; line-height:1.65; color:#cfe0d6}
+  pre .c{color:var(--dim)} pre .k{color:#7fd8ff} pre .s{color:#f5b74e}
+  .lessons{margin-top:44px}
+  .lgrid{display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(248px,1fr)); margin-top:18px}
+  .lcard{border:1px solid var(--line); border-radius:13px; background:var(--panel); padding:17px 18px}
+  .lcard h4{font-family:var(--disp); font-size:15px; font-weight:600; margin:0 0 8px}
+  .lcard .n{font-family:var(--mono); font-size:11px; color:var(--accent); margin-right:8px}
+  .lcard p{margin:0; font-size:13.5px; color:var(--muted)}
+  .lcard p b{color:var(--fg); font-weight:500}
+  footer{margin-top:44px; border-top:1px solid var(--line); padding-top:20px; color:var(--dim); font-size:12.5px; display:flex; flex-wrap:wrap; gap:14px 28px; justify-content:space-between}
+  footer .legend{display:flex; flex-wrap:wrap; gap:14px}
+  footer .lg{display:inline-flex; gap:7px; align-items:center; font-family:var(--mono)}
+  footer .sw{width:10px;height:10px;border-radius:3px}
+  @media (prefers-reduced-motion: reduce){ *{animation:none!important; transition:none!important} }
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Red Team · Active Directory · Methodology</p>
+    <h1 class="title">AD Kill Chain <span class="dim">Map</span></h1>
+    <p class="sub">An interactive walkthrough of a layered Active Directory compromise — from a locked-down foothold to Domain Admin — built around publicly documented techniques and the defensive control that stops each one. Drag to orbit, click a node to inspect the step.</p>
+    <div class="meta-row">
+      <span class="chip"><span class="dot"></span><b>8</b> stages</span>
+      <span class="chip">foothold → <b>Domain Admin</b></span>
+      <span class="chip">CLM · AppLocker · Defender · AD CS</span>
+      <span class="chip">no brute-force</span>
+    </div>
+    <div class="disclaimer">
+      <b>Educational methodology, sanitized.</b> Every machine name, account, password, hash and template below is a generic placeholder. No specific exam content, solution or flag is disclosed — this maps publicly documented AD attack techniques and their mitigations, for learning and authorized testing only.
+    </div>
+  </header>
+
+  <div class="scene-head">
+    <h2>The chain, in space</h2>
+    <span class="chip">drag = orbit · scroll = zoom · click = details</span>
+  </div>
+
+  <div class="scene-wrap">
+    <canvas id="scene"></canvas>
+    <div class="labels" id="labels"></div>
+    <div class="hint">LEFT → RIGHT = attack progression<br>color = asset / technique type</div>
+    <div class="scene-ui">
+      <button class="btn" id="play">▶ Walk the chain</button>
+      <button class="btn" id="reset">⟳ Reset view</button>
+    </div>
+  </div>
+
+  <div class="rail" id="rail" aria-label="Attack stages"></div>
+  <section class="detail" id="detail" aria-live="polite"></section>
+
+  <section class="lessons">
+    <p class="eyebrow">What the environment taught</p>
+    <h2 style="font-size:clamp(18px,3.6vw,24px);font-weight:600">Lessons &amp; gotchas</h2>
+    <div class="lgrid" id="lessons"></div>
+  </section>
+
+  <footer>
+    <div class="legend" id="legend"></div>
+    <div>Authorized testing &amp; education only · techniques are publicly documented</div>
+  </footer>
+</div>
+
+<script>
+const col = { user:0x5cc8ff, machine:0xf5b74e, cred:0xc08cff, tech:0x36e0c2, da:0xff4d64 };
+const cvar = { user:'--user', machine:'--machine', cred:'--cred', tech:'--tech', da:'--da' };
+const typeName = { user:'identity', machine:'host', cred:'credential', tech:'technique', da:'domain admin' };
+
+const STAGES = [
+  { key:'FOOTHOLD', node:'foothold', type:'user', title:'Assume-breach foothold',
+    obj:'Land as a low-privileged user on a hardened jump host and read the lockdown before touching anything.',
+    tech:'Situational awareness under lockdown. The host enforces AppLocker, PowerShell Constrained Language Mode (CLM) and GPO-managed Defender; you are not local admin. Map what is actually enforced instead of assuming.',
+    cmd:'$ExecutionContext.SessionState.LanguageMode   <span class="c"># ConstrainedLanguage?</span>\nwhoami /all ; whoami /priv\nGet-AppLockerPolicy -Effective -Xml            <span class="c"># exe / script / dll rules</span>\nGet-MpComputerStatus | select RealTimeProtectionEnabled, IsTamperProtected',
+    lang:'powershell · orient',
+    gotcha:'Almost all offensive PowerShell relies on reflection, which CLM forbids. Don’t fight the lock head-on — find the compiled-code / native path around it.',
+    defense:'Keep CLM + AppLocker enforced, least-privilege on jump hosts, alert on recon tooling. The lockdown worked; it only bought time.' },
+
+  { key:'CLM BYPASS', node:'clm', type:'tech', title:'Escape Constrained Language Mode',
+    obj:'Enumerate the directory without PowerShell’s locked-down engine.',
+    tech:'CLM constrains PowerShell script, not compiled code. A Microsoft-signed build tool (allowed by AppLocker) compiles and runs an inline C# task that queries LDAP directly via System.DirectoryServices. A PSv2 downgrade was unavailable, so the compiled task carried all enumeration.',
+    cmd:'<span class="k">&lt;UsingTask</span> TaskFactory=<span class="s">"CodeTaskFactory"</span> ...<span class="k">&gt;</span>\n  <span class="c">// C#: new DirectorySearcher(root, filter).FindAll()</span>\n  <span class="c">// hunt: delegation, dangerous ACLs, cert templates, SPNs</span>\n<span class="k">&lt;/UsingTask&gt;</span>   <span class="c"># executed by the signed build EXE → runs as compiled code</span>',
+    lang:'inline build task · shape only',
+    gotcha:'AppLocker allowed only Microsoft-signed EXEs — the build tool qualifies. All domain enumeration ran as compiled C#, never as script, sidestepping CLM entirely.',
+    defense:'WDAC/AppLocker rules that deny build/developer binaries to standard users, plus detections for a build tool spawning from an interactive user session.' },
+
+  { key:'LATERAL', node:'srv-a', type:'machine', title:'Lateral move to a server',
+    obj:'Find a host where this low-priv user is unexpectedly local admin, and operate from there in Full Language Mode.',
+    tech:'Enumerate where the current identity holds admin / remote-exec rights, then pivot over WinRM. The second host is not CLM-locked, so tooling runs freely from there — it becomes the real attack platform.',
+    cmd:'Invoke-Command -ComputerName SRV-A -ScriptBlock { whoami ; net localgroup administrators }\n<span class="c"># low-priv user is in local Administrators on SRV-A → full control</span>',
+    lang:'powershell · remoting',
+    gotcha:'Excessive local-admin grants are the actual foothold. A jump-host user should never be admin on an app server — that single ACL unlocked the whole chain.',
+    defense:'Tiered-admin model, LAPS for local accounts, and regular audits of local Administrators membership across servers.' },
+
+  { key:'TASK CRED', node:'cred-a', type:'cred', title:'Recover a stored task credential',
+    obj:'A scheduled task runs as a domain service account “whether or not a user is logged on” — its password is stored on the host.',
+    tech:'With local admin, read the Windows credential vault to recover the task’s cleartext password. The secret is held by the system vault, not in a running process.',
+    cmd:'<span class="c"># elevated, on the owned host</span>\ntoken::elevate\nvault::cred /patch        <span class="c"># → Domain:batch=TaskScheduler:Task  →  svc-A : &lt;cleartext&gt;</span>',
+    lang:'vault dump · elevated',
+    gotcha:'The password was not in LSASS or LSA secrets — the task wasn’t running. Racing “trigger then dump LSASS” loses short tasks; read the stored vault secret instead.',
+    defense:'Don’t store interactive/task passwords for privileged accounts; use group-managed service accounts (gMSA) so no reusable secret exists on the host.' },
+
+  { key:'SVC SECRET', node:'cred-b', type:'cred', title:'Pivot via a service account + offline secrets',
+    obj:'The recovered account is admin on another host, where a service runs as a second domain account — recover that one offline.',
+    tech:'Export the registry hives natively and parse LSA secrets offline. A service configured to run as a domain account stores its password as an `_SC_<service>` LSA secret in cleartext — no credential tool needs to touch the live box.',
+    cmd:'reg save HKLM\\SYSTEM sy.sav /y\nreg save HKLM\\SECURITY se.sav /y     <span class="c"># native, AV-safe</span>\n<span class="c"># offline → secretsdump LOCAL →  _SC_&lt;service&gt; : svc-B (cleartext)</span>',
+    lang:'reg save → offline parse',
+    gotcha:'Native `reg save` + offline parsing avoids AV entirely — no credential-dumping binary ever runs on the target. The service account’s password came out in cleartext.',
+    defense:'gMSA for service accounts, restrict SeBackupPrivilege, and monitor SAM/SECURITY hive exports and copies.' },
+
+  { key:'SHADOW CRED', node:'comp$', type:'machine', title:'Computer takeover — Shadow Credentials',
+    obj:'The service account has write access over a computer object — turn that into the ability to authenticate as that computer.',
+    tech:'Shadow Credentials: write a key you control into the target’s `msDS-KeyCredentialLink`, then PKINIT with it to obtain the computer account’s TGT and NT hash — no password reset, no reboot.',
+    cmd:'whisker add  /target:COMP$        <span class="c"># write msDS-KeyCredentialLink</span>\nrubeus asktgt /user:COMP$ /certificate:&lt;pfx&gt; /getcredentials   <span class="c"># → COMP$ TGT + NT hash</span>',
+    lang:'key-trust abuse',
+    gotcha:'A WinRM “double-hop” blocks delegated LDAP writes. The tool was run inside a sacrificial logon with the service account’s ticket injected (a network-only logon) so it carried its own credentials to the DC.',
+    defense:'Monitor `msDS-KeyCredentialLink` writes, restrict who can write to computer objects, and harden the Key Trust / NGC configuration.' },
+
+  { key:'AD CS · ESC3', node:'adcs', type:'tech', title:'AD CS enrollment abuse (ESC3)',
+    obj:'The computer account can enroll certificate templates that permit on-behalf-of enrollment.',
+    tech:'ESC3: first enroll an Enrollment-Agent certificate (a template carrying the Certificate-Request-Agent EKU), then use it to request a client-auth certificate ON BEHALF OF a privileged user from a second template that accepts an agent signature.',
+    cmd:'certify request /template:&lt;agent-template&gt;            <span class="c"># 1) enrollment-agent cert</span>\ncertify request /template:&lt;user-template&gt; \\\n   /onbehalfof:DOMAIN\\&lt;priv-user&gt; /enrollcert:agent.pfx  <span class="c"># 2) cert AS the priv user</span>',
+    lang:'adcs · enrollment agent',
+    gotcha:'The enrollment COM API needs a real domain-bound logon for policy discovery — a network/netonly logon fails with CERTSRV_E_NO_POLICY_SERVER. It was run inside a batch logon (a scheduled task as a domain user) with the computer’s ticket injected.',
+    defense:'Remove unused enrollment-agent templates, require manager approval, restrict enrollment-agent rights, and alert on certificate issuance (new Request IDs).' },
+
+  { key:'DOMAIN ADMIN', node:'da', type:'da', title:'Domain Admin',
+    obj:'Authenticate as the privileged user with the issued certificate and recover its NT hash — full domain compromise.',
+    tech:'PKINIT with the user certificate yields a TGT; a U2U request (`/getcredentials`) returns the account’s NT hash straight from the PAC. No DCSync, no cracking — the certificate chain hands you the hash.',
+    cmd:'rubeus asktgt /user:&lt;priv-user&gt; /certificate:user.pfx /getcredentials\n<span class="c"># → NTLM : &lt;Domain Admin hash&gt;   ← submit / use for full domain control</span>',
+    lang:'pkinit · u2u',
+    gotcha:'Certificate-based auth returns the NT hash directly via the PAC — nothing was ever brute-forced (which was out of scope anyway). The whole chain reached DA without cracking a single password.',
+    defense:'Enforce strong certificate mapping (KB5014754), harden PKINIT, isolate Tier-0, and watch for certificate logons from unexpected principals.' },
+];
+
+const LESSONS = [
+  ['Don’t brute-force the locks','Every layer — CLM, AppLocker, GPO-locked Defender — was beaten by going <b>around</b> it (compiled code, native tools, offline parsing), never by attacking the control directly.'],
+  ['The “double-hop” wall','WinRM network logons carry no delegatable credentials, so integrated-auth tools (LDAP writes, remote exec) fail at the second hop. Fixes: explicit-credential tools, direct-to-DC key/cert auth, or a fresh logon (network-only / batch task).'],
+  ['Credentials were placed one hop ahead','Each machine stored the credential for the <b>next</b> one — a task password here, an LSA service secret there. Re-enumerate every new foothold fully before moving on.'],
+  ['Prefer native / signed / offline','When AV is GPO-locked, `reg save` + offline parsing and signed LOLBINs beat flagged binaries. Touch the target as little as possible.'],
+  ['Objects, not just passwords','A single <b>GenericWrite</b> over a computer object (Shadow Credentials) and a mis-scoped <b>cert template</b> (ESC3) mattered more than any password — ACLs and PKI are the modern attack surface.'],
+  ['Certificates skip the crack','PKINIT + U2U returns the NT hash from the PAC. With ADCS misconfigured, Domain Admin needs no DCSync and no cracking at all.'],
+];
+
+/* ---------- 3D scene ---------- */
+const canvas = document.getElementById('scene');
+const labelLayer = document.getElementById('labels');
+const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let renderer, scene, camera, raf, W=1, H=1;
+const nodes = [];        // {mesh, halo, pos, label, i}
+let selected = 0, playing=false, playT=0, playIdx=0;
+// camera orbit state (spherical around target)
+const cam = { theta:-0.5, phi:1.15, radius:34, tTheta:-0.5, tPhi:1.15, tRadius:34 };
+const target = new THREE.Vector3(0,0,0);
+let dragging=false, lastX=0, lastY=0, moved=0, idle=0;
+
+function glowTexture(){
+  const c=document.createElement('canvas'); c.width=c.height=128;
+  const g=c.getContext('2d'); const grd=g.createRadialGradient(64,64,0,64,64,64);
+  grd.addColorStop(0,'rgba(255,255,255,1)'); grd.addColorStop(.25,'rgba(255,255,255,.7)');
+  grd.addColorStop(.55,'rgba(255,255,255,.18)'); grd.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=grd; g.fillRect(0,0,128,128);
+  const t=new THREE.Texture(c); t.needsUpdate=true; return t;
+}
+const GLOW = null;
+
+function init(){
+  renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  renderer.setClearColor(0x000000,0);
+  scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x05070b, 0.012);
+  camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
+  const glowTex = glowTexture();
+
+  // starfield / dust
+  const dustGeo = new THREE.BufferGeometry();
+  const N=380, arr=new Float32Array(N*3);
+  for(let i=0;i<N;i++){ arr[i*3]=(Math.random()-.5)*120; arr[i*3+1]=(Math.random()-.5)*60; arr[i*3+2]=(Math.random()-.5)*80; }
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(arr,3));
+  scene.add(new THREE.Points(dustGeo, new THREE.PointsMaterial({color:0x2a3850, size:.18, transparent:true, opacity:.6})));
+
+  // position nodes along a wavy left→right line
+  const n = STAGES.length;
+  STAGES.forEach((s,i)=>{
+    const x=(i-(n-1)/2)*5.4, y=Math.sin(i*0.75)*1.7, z=Math.cos(i*0.95)*2.6;
+    const pos=new THREE.Vector3(x,y,z);
+    const c=col[s.type];
+    const mesh=new THREE.Mesh(new THREE.SphereGeometry(0.62,28,28),
+      new THREE.MeshBasicMaterial({color:c}));
+    mesh.position.copy(pos); mesh.userData.i=i; scene.add(mesh);
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(0.95,0.045,8,36),
+      new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:.55}));
+    ring.position.copy(pos); scene.add(ring);
+    const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex, color:c, transparent:true,
+      opacity:.75, blending:THREE.AdditiveBlending, depthWrite:false}));
+    halo.scale.set(3.4,3.4,1); halo.position.copy(pos); scene.add(halo);
+    // html label
+    const el=document.createElement('button'); el.className='nlabel'; el.type='button';
+    el.innerHTML='<span class="k">'+String(i+1).padStart(2,'0')+'</span>'+s.key;
+    el.addEventListener('click', e=>{ e.stopPropagation(); select(i,true); });
+    labelLayer.appendChild(el);
+    nodes.push({mesh, ring, halo, pos, label:el, i, base:c});
+  });
+
+  // edges + flow particles
+  for(let i=0;i<nodes.length-1;i++){
+    const a=nodes[i].pos, b=nodes[i+1].pos;
+    const geo=new THREE.BufferGeometry().setFromPoints([a,b]);
+    const line=new THREE.Line(geo, new THREE.LineBasicMaterial({color:0x27405a, transparent:true, opacity:.7}));
+    scene.add(line);
+    const p=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex, color:0x5bd6c6, transparent:true,
+      opacity:.9, blending:THREE.AdditiveBlending, depthWrite:false}));
+    p.scale.set(0.9,0.9,1); scene.add(p);
+    nodes[i].flow={sprite:p, a, b, t:Math.random()};
+  }
+
+  resize();
+  bindControls();
+  animate();
+}
+
+function resize(){
+  const r=canvas.getBoundingClientRect();
+  W=Math.max(1,r.width); H=Math.max(1,r.height);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.setSize(W,H,false);
+  camera.aspect=W/H; camera.updateProjectionMatrix();
+}
+
+function bindControls(){
+  canvas.addEventListener('pointerdown', e=>{ dragging=true; moved=0; idle=0; lastX=e.clientX; lastY=e.clientY; canvas.classList.add('drag'); canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e=>{ if(!dragging) return; const dx=e.clientX-lastX, dy=e.clientY-lastY; lastX=e.clientX; lastY=e.clientY; moved+=Math.abs(dx)+Math.abs(dy);
+    cam.tTheta -= dx*0.006; cam.tPhi = Math.min(Math.PI-0.25, Math.max(0.25, cam.tPhi - dy*0.006)); });
+  canvas.addEventListener('pointerup', e=>{ dragging=false; canvas.classList.remove('drag');
+    if(moved<6) raycast(e); });
+  canvas.addEventListener('pointercancel', ()=>{ dragging=false; canvas.classList.remove('drag'); });
+  canvas.addEventListener('wheel', e=>{ e.preventDefault(); cam.tRadius=Math.min(70,Math.max(14, cam.tRadius + (e.deltaY>0?2.4:-2.4))); idle=0; }, {passive:false});
+  window.addEventListener('resize', resize);
+  if(window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
+}
+
+const ray=new THREE.Raycaster(), ndc=new THREE.Vector2();
+function raycast(e){
+  const r=canvas.getBoundingClientRect();
+  ndc.x=((e.clientX-r.left)/r.width)*2-1; ndc.y=-((e.clientY-r.top)/r.height)*2+1;
+  ray.setFromCamera(ndc,camera);
+  const hits=ray.intersectObjects(nodes.map(n=>n.mesh));
+  if(hits.length) select(hits[0].object.userData.i,true);
+}
+
+function focusNode(i){ target.lerp(nodes[i].pos, 1); cam.tRadius=Math.min(cam.tRadius,26); idle=0; }
+
+function animate(){
+  raf=requestAnimationFrame(animate);
+  const dt=0.016;
+  if(!dragging) idle+=dt;
+  if(!reduce && !dragging && idle>2.4 && !playing) cam.tTheta+=0.0016;
+
+  if(playing){
+    playT+=dt;
+    if(playT>1.7){ playT=0; playIdx++; if(playIdx>=STAGES.length){ playing=false; document.getElementById('play').setAttribute('aria-pressed','false'); document.getElementById('play').textContent='▶ Walk the chain'; } else { select(playIdx,false); } }
+  }
+
+  // ease camera
+  cam.theta+=(cam.tTheta-cam.theta)*0.08;
+  cam.phi+=(cam.tPhi-cam.phi)*0.08;
+  cam.radius+=(cam.tRadius-cam.radius)*0.08;
+  const ct=new THREE.Vector3(
+    target.x + cam.radius*Math.sin(cam.phi)*Math.cos(cam.theta),
+    target.y + cam.radius*Math.cos(cam.phi),
+    target.z + cam.radius*Math.sin(cam.phi)*Math.sin(cam.theta));
+  camera.position.copy(ct); camera.lookAt(target);
+
+  const tnow=performance.now()*0.001;
+  nodes.forEach((n,i)=>{
+    const sel=i===selected;
+    const pulse=reduce?1:(1+0.12*Math.sin(tnow*2+i));
+    const s=(sel?4.9:3.2)*pulse;
+    n.halo.scale.set(s,s,1);
+    n.halo.material.opacity=sel?1:0.6;
+    n.mesh.scale.setScalar(sel?1.25:1);
+    if(!reduce){ n.ring.rotation.z=tnow*(sel?0.9:0.3)+i; n.ring.rotation.x=tnow*0.25; }
+    n.ring.material.opacity=sel?0.95:0.4;
+    if(n.flow){ if(!reduce) n.flow.t=(n.flow.t+dt*0.35)%1; n.flow.sprite.position.lerpVectors(n.flow.a,n.flow.b,n.flow.t);
+      n.flow.sprite.material.opacity = (i<selected)?0.95:0.35; }
+  });
+
+  // project labels
+  const v=new THREE.Vector3();
+  nodes.forEach((n)=>{
+    v.copy(n.pos).project(camera);
+    const vis=v.z<1;
+    const x=(v.x*0.5+0.5)*W, y=(-v.y*0.5+0.5)*H;
+    n.label.style.transform=`translate(${x}px,${y}px) translate(-50%,-150%)`;
+    n.label.style.opacity=vis?'1':'0';
+  });
+
+  renderer.render(scene,camera);
+}
+
+/* ---------- selection + UI ---------- */
+function cssColor(type){ return getComputedStyle(document.documentElement).getPropertyValue(cvar[type]).trim(); }
+
+function select(i, focus){
+  selected=i;
+  nodes.forEach((n,k)=> n.label.classList.toggle('sel', k===i));
+  document.querySelectorAll('#rail .srow').forEach((el,k)=> el.classList.toggle('active', k===i));
+  renderDetail(i);
+  if(focus) focusNode(i);
+}
+
+function renderRail(){
+  const rail=document.getElementById('rail');
+  rail.innerHTML='';
+  STAGES.forEach((s,i)=>{
+    const b=document.createElement('button'); b.className='srow'; b.type='button';
+    b.style.setProperty('--sc', cssColor(s.type));
+    b.innerHTML=`<span class="num">${i+1}</span><span class="nm">${s.key}</span>`;
+    b.addEventListener('click', ()=>{ select(i,true); b.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'}); });
+    rail.appendChild(b);
+  });
+}
+
+function renderDetail(i){
+  const s=STAGES[i]; const d=document.getElementById('detail');
+  const sc=cssColor(s.type);
+  d.style.setProperty('--sc', sc);
+  d.innerHTML=`
+    <div class="dhead">
+      <div class="dnum">${i+1}</div>
+      <div class="t">
+        <h3>${s.title}</h3>
+        <div class="obj">${s.obj}</div>
+        <div class="badges">
+          <span class="badge type">${typeName[s.type]}</span>
+          <span class="badge">stage ${i+1} / ${STAGES.length}</span>
+          <span class="badge">${s.lang.split('·')[0].trim()}</span>
+        </div>
+      </div>
+    </div>
+    <div class="dbody">
+      <div style="display:grid;gap:18px">
+        <div class="block tech"><h4>Technique</h4><p>${s.tech}</p></div>
+        <div class="code">
+          <div class="cbar"><span>${s.lang}</span><button class="copy" type="button">copy</button></div>
+          <pre><code>${s.cmd}</code></pre>
+        </div>
+      </div>
+      <div style="display:grid;gap:18px;align-content:start">
+        <div class="block gotcha"><h4>⚠ Gotcha</h4><p>${s.gotcha}</p></div>
+        <div class="block defense"><h4>🛡 Defense</h4><p>${s.defense}</p></div>
+      </div>
+    </div>`;
+  const btn=d.querySelector('.copy');
+  btn.addEventListener('click', ()=>{
+    const txt=d.querySelector('pre code').innerText;
+    const done=()=>{ btn.textContent='copied ✓'; btn.classList.add('ok'); setTimeout(()=>{btn.textContent='copy'; btn.classList.remove('ok');},1400); };
+    try{ navigator.clipboard.writeText(txt).then(done,()=>fallback(txt,done)); }catch(e){ fallback(txt,done); }
+  });
+}
+function fallback(txt,done){ const ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta); ta.select(); try{document.execCommand('copy');}catch(e){} ta.remove(); done(); }
+
+function renderLessons(){
+  const g=document.getElementById('lessons'); g.innerHTML='';
+  LESSONS.forEach((l,i)=>{ const c=document.createElement('div'); c.className='lcard';
+    c.innerHTML=`<h4><span class="n">${String(i+1).padStart(2,'0')}</span>${l[0]}</h4><p>${l[1]}</p>`; g.appendChild(c); });
+}
+function renderLegend(){
+  const g=document.getElementById('legend'); g.innerHTML='';
+  Object.keys(typeName).forEach(t=>{ const el=document.createElement('span'); el.className='lg';
+    el.innerHTML=`<span class="sw" style="background:${cssColor(t)}"></span>${typeName[t]}`; g.appendChild(el); });
+}
+
+document.getElementById('play').addEventListener('click', e=>{
+  playing=!playing; const b=e.currentTarget; b.setAttribute('aria-pressed', String(playing));
+  if(playing){ b.textContent='⏸ Playing…'; playIdx=selected; playT=0; }
+  else b.textContent='▶ Walk the chain';
+});
+document.getElementById('reset').addEventListener('click', ()=>{
+  cam.tTheta=-0.5; cam.tPhi=1.15; cam.tRadius=34; target.set(0,0,0); idle=0;
+});
+
+renderRail(); renderLessons(); renderLegend();
+try{ init(); select(0,false); }
+catch(err){
+  // graceful fallback if WebGL unavailable
+  document.querySelector('.scene-wrap').innerHTML='<div style="padding:40px;text-align:center;color:var(--muted);font-family:var(--mono);font-size:13px">3D view unavailable in this browser — use the stage list below.</div>';
+  select(0,false);
+}
+</script>
