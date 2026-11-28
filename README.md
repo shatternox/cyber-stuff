@@ -24,3 +24,7 @@
                 ██████                
 
 ```
+
+## Interactive case studies
+
+- [Active Directory exposure map](https://shatternox.github.io/ad-exposure-map/) · [Source and analyst walkthrough](ad-exposure-map/README.md)
